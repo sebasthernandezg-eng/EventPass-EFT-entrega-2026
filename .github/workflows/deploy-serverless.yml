@@ -1,0 +1,56 @@
+name: Deploy AWS Lambda
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-lambda:
+    name: Empaquetar y desplegar SQS + Lambda
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: eventpass-order-lambda/pom.xml
+
+      - uses: aws-actions/setup-sam@v3
+        with:
+          use-installer: true
+          token: ${{ github.token }}
+
+      - name: Credenciales AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-2
+
+      - name: Construir y desplegar stack SAM
+        env:
+          EVENTS_SERVICE_URL: ${{ secrets.EVENTS_SERVICE_URL }}
+          ORDERS_SERVICE_URL: ${{ secrets.ORDERS_SERVICE_URL }}
+          TICKETS_SERVICE_URL: ${{ secrets.TICKETS_SERVICE_URL }}
+          LAMBDA_SUBNET_IDS: ${{ secrets.LAMBDA_SUBNET_IDS }}
+          LAMBDA_SECURITY_GROUP_IDS: ${{ secrets.LAMBDA_SECURITY_GROUP_IDS }}
+        run: |
+          sam build --template-file infra/aws/template.yaml
+          sam deploy \
+            --stack-name eventpass-orders \
+            --resolve-s3 \
+            --capabilities CAPABILITY_IAM \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              EventsServiceUrl="$EVENTS_SERVICE_URL" \
+              OrdersServiceUrl="$ORDERS_SERVICE_URL" \
+              TicketsServiceUrl="$TICKETS_SERVICE_URL" \
+              LambdaSubnetIds="$LAMBDA_SUBNET_IDS" \
+              LambdaSecurityGroupIds="$LAMBDA_SECURITY_GROUP_IDS"

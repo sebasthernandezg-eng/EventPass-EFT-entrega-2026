@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1020" viewBox="0 0 1600 1020" role="img" aria-labelledby="title desc">
+  <title id="title">Arquitectura de EventPass</title>
+  <desc id="desc">Vista comparativa de arquitectura local con LocalStack y AWS con Docker Swarm, ECR, SQS y Lambda Java 21.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#172033} .title{font-size:34px;font-weight:700}.subtitle{font-size:16px;fill:#64748b}.panel-title{font-size:21px;font-weight:700}.label{font-size:14px;font-weight:600}.small{font-size:12px;fill:#475569}.tiny{font-size:11px;fill:#475569}.box{fill:#fff;stroke:#cbd5e1;stroke-width:1.5;rx:12}.blue{fill:#eff6ff;stroke:#60a5fa}.purple{fill:#f5f3ff;stroke:#a78bfa}.green{fill:#ecfdf5;stroke:#34d399}.orange{fill:#fff7ed;stroke:#fb923c}.dark{fill:#172033}.line{fill:none;stroke:#64748b;stroke-width:2;marker-end:url(#arrow)}.lineblue{fill:none;stroke:#2563eb;stroke-width:2.5;marker-end:url(#arrowBlue)}.dashed{stroke-dasharray:7 6}
+    </style>
+  </defs>
+  <rect width="1600" height="1020" fill="#f8fafc"/>
+  <text x="52" y="58" class="title">EventPass | Arquitectura de microservicios</text>
+  <text x="54" y="88" class="subtitle">Cuatro dominios independientes, persistencia por dominio y procesamiento asíncrono de órdenes</text>
+
+  <rect x="40" y="118" width="740" height="850" rx="20" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="70" y="158" class="panel-title">Desarrollo local · Docker Compose</text>
+  <text x="70" y="181" class="small">Gateway en :8080 · PostgreSQL por dominio · LocalStack SQS</text>
+  <text x="70" y="201" class="tiny">Capas por microservicio: Controller → Service → Repository → PostgreSQL</text>
+
+  <rect x="78" y="218" width="160" height="70" class="box blue"/>
+  <text x="158" y="247" text-anchor="middle" class="label">Cliente</text><text x="158" y="269" text-anchor="middle" class="small">Postman</text>
+  <rect x="330" y="218" width="180" height="70" class="box blue"/>
+  <text x="420" y="247" text-anchor="middle" class="label">Spring Cloud Gateway</text><text x="420" y="269" text-anchor="middle" class="small">eventpass-gateway :8080</text>
+  <path d="M238 253 H323" class="line"/>
+
+  <rect x="72" y="340" width="150" height="82" class="box purple"/><text x="147" y="370" text-anchor="middle" class="label">Auth</text><text x="147" y="393" text-anchor="middle" class="small">:8081</text><text x="147" y="411" text-anchor="middle" class="tiny">JWT · usuarios</text>
+  <rect x="244" y="340" width="150" height="82" class="box purple"/><text x="319" y="370" text-anchor="middle" class="label">Events</text><text x="319" y="393" text-anchor="middle" class="small">:8082</text><text x="319" y="411" text-anchor="middle" class="tiny">CRUD · aforo</text>
+  <rect x="416" y="340" width="150" height="82" class="box purple"/><text x="491" y="370" text-anchor="middle" class="label">Orders</text><text x="491" y="393" text-anchor="middle" class="small">:8083</text><text x="491" y="411" text-anchor="middle" class="tiny">JPA · publica SQS</text>
+  <rect x="588" y="340" width="150" height="82" class="box purple"/><text x="663" y="370" text-anchor="middle" class="label">Tickets</text><text x="663" y="393" text-anchor="middle" class="small">:8084</text><text x="663" y="411" text-anchor="middle" class="tiny">emisión · validación</text>
+  <path d="M420 288 V315 H147 V333" class="line"/><path d="M420 315 H319 V333" class="line"/><path d="M420 315 H491 V333" class="line"/><path d="M420 315 H663 V333" class="line"/>
+
+  <rect x="205" y="465" width="400" height="90" class="box green"/>
+  <text x="405" y="493" text-anchor="middle" class="label">PostgreSQL 16 · contenedor postgres</text>
+  <text x="405" y="519" text-anchor="middle" class="small">eventpass_auth · events · orders · tickets</text>
+  <text x="405" y="540" text-anchor="middle" class="tiny">Volumen pgdata · init.sql</text>
+  <path d="M147 422 V447 H280 V458" class="line"/><path d="M319 422 V458" class="line"/><path d="M491 422 V458" class="line"/><path d="M663 422 V447 H530 V458" class="line"/>
+
+  <rect x="120" y="632" width="230" height="88" class="box orange"/>
+  <text x="235" y="662" text-anchor="middle" class="label">LocalStack SQS</text><text x="235" y="687" text-anchor="middle" class="small">cola ordenes-pendientes</text><text x="235" y="706" text-anchor="middle" class="tiny">pruebas locales</text>
+  <rect x="455" y="632" width="245" height="88" class="box orange"/>
+  <text x="577" y="662" text-anchor="middle" class="label">Order Processor</text><text x="577" y="687" text-anchor="middle" class="small">Spring Boot · consumidor local</text><text x="577" y="706" text-anchor="middle" class="tiny">no es Lambda AWS</text>
+  <path d="M491 422 V590 H235 V625" class="lineblue"/><text x="339" y="580" class="tiny">publica orden</text>
+  <path d="M350 676 H448" class="lineblue"/><text x="388" y="664" class="tiny">consume</text>
+  <path d="M577 632 V600 H319 V429" class="line dashed"/><path d="M577 600 H491 V429" class="line dashed"/><path d="M577 600 H663 V429" class="line dashed"/>
+  <text x="405" y="755" text-anchor="middle" class="small">Procesa reserva de aforo → emite ticket → actualiza la orden</text>
+  <rect x="116" y="800" width="588" height="102" rx="14" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="140" y="832" class="label">Evidencia local</text><text x="140" y="858" class="small">`docker compose up --build` · Postman contra localhost:8080</text><text x="140" y="881" class="small">Las bases y la cola son locales; no confundir con el entorno AWS.</text>
+
+  <rect x="810" y="118" width="750" height="850" rx="20" fill="#fff" stroke="#93c5fd" stroke-width="2"/>
+  <text x="840" y="158" class="panel-title">AWS · CI/CD a EC2, Swarm y Lambda</text>
+  <text x="840" y="181" class="small">Compose es el despliegue actual; Swarm y Lambda se configuran aparte</text>
+
+  <rect x="850" y="218" width="200" height="72" class="box blue"/>
+  <text x="950" y="248" text-anchor="middle" class="label">GitHub Actions</text><text x="950" y="272" text-anchor="middle" class="small">tests · build · deploy</text>
+  <rect x="1130" y="218" width="180" height="72" class="box blue"/>
+  <text x="1220" y="248" text-anchor="middle" class="label">Amazon ECR</text><text x="1220" y="272" text-anchor="middle" class="small">imágenes versionadas</text>
+  <rect x="1350" y="218" width="175" height="72" class="box green"/>
+  <text x="1437" y="248" text-anchor="middle" class="label">EC2 · Docker Compose</text><text x="1437" y="272" text-anchor="middle" class="small">deploy.yml actual</text>
+  <path d="M1050 254 H1123" class="lineblue"/>
+  <path d="M1310 254 H1343" class="lineblue"/>
+
+  <rect x="850" y="322" width="670" height="286" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.7" stroke-dasharray="8 5"/>
+  <text x="875" y="353" class="label">Despliegue alternativo · docker-stack.swarm.yml</text>
+  <rect x="875" y="376" width="180" height="90" class="box green"/><text x="965" y="406" text-anchor="middle" class="label">Manager</text><text x="965" y="431" text-anchor="middle" class="small">PostgreSQL</text><text x="965" y="451" text-anchor="middle" class="tiny">volumen persistente</text>
+  <rect x="1080" y="376" width="410" height="90" class="box blue"/><text x="1285" y="406" text-anchor="middle" class="label">Workers · servicios replicables</text><text x="1285" y="431" text-anchor="middle" class="small">Gateway :8080 · Auth · Events :8082</text><text x="1285" y="451" text-anchor="middle" class="small">Orders :8083 · Tickets :8084</text>
+  <path d="M1220 290 V304 H1285 V369" class="line dashed"/>
+  <text x="1294" y="316" class="tiny">Swarm manual</text>
+  <path d="M1055 421 H1073" class="line"/>
+  <text x="1185" y="492" text-anchor="middle" class="small">3 réplicas de Events para demostrar escalado</text>
+  <text x="1185" y="520" text-anchor="middle" class="tiny">Puertos publicados por el routing mesh hacia la VPC</text>
+  <path d="M1285 466 V490 H965 V473" class="line dashed"/>
+
+  <rect x="850" y="670" width="200" height="90" class="box orange"/>
+  <text x="950" y="701" text-anchor="middle" class="label">Amazon SQS</text><text x="950" y="726" text-anchor="middle" class="small">órdenes pendientes</text><text x="950" y="747" text-anchor="middle" class="tiny">DLQ tras reintentos</text>
+  <rect x="1135" y="670" width="220" height="90" class="box purple"/>
+  <text x="1245" y="701" text-anchor="middle" class="label">AWS Lambda</text><text x="1245" y="726" text-anchor="middle" class="small">Java 21 · disparador SQS</text><text x="1245" y="747" text-anchor="middle" class="tiny">VPC · fallos parciales</text>
+  <path d="M950 608 V662" class="lineblue"/><text x="961" y="642" class="tiny">SendMessage</text>
+  <path d="M1050 715 H1128" class="lineblue"/><text x="1072" y="703" class="tiny">event source</text>
+  <path d="M1245 670 V632 H1285 V475" class="lineblue"/><text x="1296" y="643" class="tiny">HTTP interno</text>
+  <rect x="850" y="810" width="670" height="92" rx="14" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="875" y="841" class="label">Flujo asíncrono AWS</text><text x="875" y="866" class="small">Orders → SQS → Lambda → Events / Tickets / Orders → estado EMITIDA o RECHAZADA</text><text x="875" y="888" class="tiny">Workflow Lambda manual; deploy.yml usa Compose. Swarm se despliega aparte.</text>
+
+  <text x="52" y="996" class="tiny">EventPass · vista lógica de desarrollo y destino de despliegue · diciembre 2026</text>
+</svg>

@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: eventpass
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventpass -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  auth-service:
+    image: ${ECR_REGISTRY}/eventpass-auth-service:latest
+    environment: &appenv
+      JWT_SECRET: ${JWT_SECRET}
+      DB_USER: eventpass
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_URL: jdbc:postgresql://postgres:5432/eventpass_auth
+    depends_on:
+      postgres: {condition: service_healthy}
+    expose: ["8081"]
+    restart: unless-stopped
+
+  events-service:
+    image: ${ECR_REGISTRY}/eventpass-events-service:latest
+    environment:
+      <<: *appenv
+      DB_URL: jdbc:postgresql://postgres:5432/eventpass_events
+      SERVER_PORT: 8082
+    depends_on:
+      postgres: {condition: service_healthy}
+    ports: ["8082:8082"]
+    restart: unless-stopped
+
+  orders-service:
+    image: ${ECR_REGISTRY}/eventpass-orders-service:latest
+    environment:
+      <<: *appenv
+      DB_URL: jdbc:postgresql://postgres:5432/eventpass_orders
+      SERVER_PORT: 8083
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL:-https://sqs.us-east-2.amazonaws.com/592461764189/ordenes-pendientes}
+      AWS_REGION: us-east-2
+    depends_on:
+      postgres: {condition: service_healthy}
+    ports: ["8083:8083"]
+    restart: unless-stopped
+
+  tickets-service:
+    image: ${ECR_REGISTRY}/eventpass-tickets-service:latest
+    environment:
+      <<: *appenv
+      DB_URL: jdbc:postgresql://postgres:5432/eventpass_tickets
+      SERVER_PORT: 8084
+    depends_on:
+      postgres: {condition: service_healthy}
+    ports: ["8084:8084"]
+    restart: unless-stopped
+
+  gateway:
+    image: ${ECR_REGISTRY}/eventpass-gateway:latest
+    ports: ["8080:8080"]
+    depends_on:
+      auth-service: {condition: service_started}
+      events-service: {condition: service_started}
+      orders-service: {condition: service_started}
+      tickets-service: {condition: service_started}
+    restart: unless-stopped
+
+volumes:
+  pgdata:

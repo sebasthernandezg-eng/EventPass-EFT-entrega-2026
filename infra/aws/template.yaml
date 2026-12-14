@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: EventPass SQS queue and Java 21 order-processing Lambda
+
+Parameters:
+  EventsServiceUrl:
+    Type: String
+    Description: Private base URL for eventpass-events-service, including port 8082
+  OrdersServiceUrl:
+    Type: String
+    Description: Private base URL for eventpass-orders-service, including port 8083
+  TicketsServiceUrl:
+    Type: String
+    Description: Private base URL for eventpass-tickets-service, including port 8084
+  LambdaSubnetIds:
+    Type: CommaDelimitedList
+    Description: At least two private subnet IDs in the VPC containing the EC2 services
+  LambdaSecurityGroupIds:
+    Type: CommaDelimitedList
+    Description: Security group IDs that allow Lambda egress to the EventPass EC2 service ports
+  OrdersQueueName:
+    Type: String
+    Default: eventpass-ordenes-pendientes
+
+Resources:
+  OrdersDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${OrdersQueueName}-dlq'
+      MessageRetentionPeriod: 1209600
+
+  OrdersQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Ref OrdersQueueName
+      VisibilityTimeout: 180
+      MessageRetentionPeriod: 1209600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt OrdersDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  OrderLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+      Policies:
+        - PolicyName: ConsumeEventPassOrders
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:ChangeMessageVisibility
+                  - sqs:GetQueueAttributes
+                Resource: !GetAtt OrdersQueue.Arn
+
+  OrderQueueFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      CodeUri: ../../eventpass-order-lambda/
+      Handler: cl.eventpass.lambda.OrderQueueHandler::handleRequest
+      Runtime: java21
+      Role: !GetAtt OrderLambdaRole.Arn
+      MemorySize: 512
+      Timeout: 30
+      VpcConfig:
+        SecurityGroupIds: !Ref LambdaSecurityGroupIds
+        SubnetIds: !Ref LambdaSubnetIds
+      Environment:
+        Variables:
+          EVENTS_URL: !Ref EventsServiceUrl
+          ORDERS_URL: !Ref OrdersServiceUrl
+          TICKETS_URL: !Ref TicketsServiceUrl
+      Events:
+        PendingOrders:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt OrdersQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+
+Outputs:
+  OrdersQueueUrl:
+    Description: Set this as SQS_QUEUE_URL in the orders service
+    Value: !Ref OrdersQueue
+  OrdersQueueArn:
+    Value: !GetAtt OrdersQueue.Arn
+  OrderQueueFunctionArn:
+    Value: !GetAtt OrderQueueFunction.Arn

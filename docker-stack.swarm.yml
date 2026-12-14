@@ -1,0 +1,121 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: eventpass
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env.swarm}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    configs:
+      - source: postgres_init
+        target: /docker-entrypoint-initdb.d/01-init.sql
+    networks: [eventpass]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == manager]
+      restart_policy:
+        condition: on-failure
+
+  auth-service:
+    image: ${ECR_REGISTRY:?Define ECR_REGISTRY}/eventpass-auth-service:${IMAGE_TAG:-latest}
+    environment: &appenv
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env.swarm}
+      DB_USER: eventpass
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env.swarm}
+      DB_URL: jdbc:postgresql://postgres:5432/eventpass_auth
+      SERVER_PORT: 8081
+    networks: [eventpass]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == worker]
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: start-first
+
+  events-service:
+    image: ${ECR_REGISTRY:?Define ECR_REGISTRY}/eventpass-events-service:${IMAGE_TAG:-latest}
+    environment:
+      <<: *appenv
+      DB_URL: jdbc:postgresql://postgres:5432/eventpass_events
+      SERVER_PORT: 8082
+    ports: ["8082:8082"]
+    networks: [eventpass]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == worker]
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: start-first
+
+  orders-service:
+    image: ${ECR_REGISTRY:?Define ECR_REGISTRY}/eventpass-orders-service:${IMAGE_TAG:-latest}
+    environment:
+      <<: *appenv
+      DB_URL: jdbc:postgresql://postgres:5432/eventpass_orders
+      SERVER_PORT: 8083
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL:?Define SQS_QUEUE_URL en .env.swarm}
+      AWS_REGION: ${AWS_REGION:-us-east-2}
+    ports: ["8083:8083"]
+    networks: [eventpass]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == worker]
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: start-first
+
+  tickets-service:
+    image: ${ECR_REGISTRY:?Define ECR_REGISTRY}/eventpass-tickets-service:${IMAGE_TAG:-latest}
+    environment:
+      <<: *appenv
+      DB_URL: jdbc:postgresql://postgres:5432/eventpass_tickets
+      SERVER_PORT: 8084
+    ports: ["8084:8084"]
+    networks: [eventpass]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == worker]
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: start-first
+
+  gateway:
+    image: ${ECR_REGISTRY:?Define ECR_REGISTRY}/eventpass-gateway:${IMAGE_TAG:-latest}
+    ports: ["8080:8080"]
+    networks: [eventpass]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == worker]
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: start-first
+
+networks:
+  eventpass:
+    driver: overlay
+
+volumes:
+  pgdata:
+
+configs:
+  postgres_init:
+    file: ./infra/postgres/init.sql
